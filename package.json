@@ -1,0 +1,19 @@
+{
+  "name": "datachat",
+  "version": "2.0.0",
+  "description": "Natural language to SQL interface for DVD rental database — powered by OpenRouter AI + NeonDB",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "pg": "^8.20.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["text-to-sql", "ai", "postgresql", "neondb", "openrouter"],
+  "author": "DataChat Team"
+}

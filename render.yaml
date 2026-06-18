@@ -1,0 +1,19 @@
+# ============================================================
+#  DataChat — Render.com Deployment Configuration
+#  Docs: https://render.com/docs/render-yaml
+# ============================================================
+services:
+  - type: web
+    name: datachat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false        # You must set this in Render dashboard
+      - key: NEON_CONNECTION
+        sync: false        # You must set this in Render dashboard
+      - key: NODE_ENV
+        value: production

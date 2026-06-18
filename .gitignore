@@ -1,0 +1,23 @@
+# ============================================
+#  DataChat — Git Ignore Rules
+# ============================================
+
+# NEVER commit secrets to GitHub
+.env
+
+# Node.js dependencies (too large, install with npm install)
+node_modules/
+
+# OS junk files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*

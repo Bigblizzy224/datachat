@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataChat — Ask Your DVD Rental Data</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:          #080b12;
+  --surface:     #0f1520;
+  --surface2:    #161e2e;
+  --border:      #1e2d45;
+  --accent:      #3b82f6;
+  --accent-glow: rgba(59,130,246,0.15);
+  --gold:        #f5a623;
+  --text:        #e2eaf5;
+  --text-muted:  #5a7196;
+  --success:     #22c55e;
+  --error:       #ef4444;
+  --insight:     #a78bfa;
+  --radius:      14px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Instrument Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59,130,246,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 90% 90%, rgba(245,166,35,0.04) 0%, transparent 50%);
+  pointer-events:none; z-index:0;
+}
+
+/* ── HEADER ───────────────────────────────────────────── */
+header {
+  position:relative; z-index:10;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 24px;
+  border-bottom:1px solid var(--border);
+  background:rgba(8,11,18,0.97);
+  backdrop-filter:blur(16px);
+  flex-shrink:0;
+}
+
+.brand { display:flex; align-items:center; gap:12px; }
+.brand-icon {
+  width:36px; height:36px;
+  background:linear-gradient(135deg,#1d4ed8,#3b82f6);
+  border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px;
+  box-shadow:0 0 20px rgba(59,130,246,0.3);
+}
+.brand-name { font-family:'Syne',sans-serif; font-weight:800; font-size:19px; letter-spacing:-0.5px; }
+.brand-name span { color:var(--accent); }
+.brand-sub { font-size:10px; color:var(--text-muted); font-family:'DM Mono',monospace; letter-spacing:0.5px; }
+
+.header-right { display:flex; align-items:center; gap:8px; }
+
+.db-badge {
+  display:flex; align-items:center; gap:6px;
+  background:var(--surface); border:1px solid var(--border);
+  padding:5px 11px; border-radius:20px;
+  font-size:11px; color:var(--text-muted); font-family:'DM Mono',monospace;
+}
+.db-dot { width:6px; height:6px; border-radius:50%; background:var(--success); animation:blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* History button */
+.history-btn {
+  display:flex; align-items:center; gap:6px;
+  background:var(--surface); border:1px solid var(--border);
+  padding:5px 11px; border-radius:20px;
+  font-size:11px; color:var(--text-muted); font-family:'DM Mono',monospace;
+  cursor:pointer; transition:all 0.2s;
+}
+.history-btn:hover { border-color:var(--accent); color:var(--text); }
+
+/* ── HISTORY PANEL ────────────────────────────────────── */
+.history-overlay {
+  position:fixed; inset:0; z-index:50;
+  background:rgba(0,0,0,0.6); backdrop-filter:blur(4px);
+  display:none; align-items:flex-start; justify-content:flex-end;
+}
+.history-overlay.open { display:flex; }
+
+.history-panel {
+  width:360px; height:100vh;
+  background:var(--surface); border-left:1px solid var(--border);
+  display:flex; flex-direction:column;
+  animation:slideIn 0.25s ease;
+}
+@keyframes slideIn { from{transform:translateX(100%)} to{transform:translateX(0)} }
+
+.history-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 20px; border-bottom:1px solid var(--border);
+}
+.history-header h3 { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
+.history-close {
+  width:30px; height:30px; border-radius:8px; border:none;
+  background:var(--surface2); color:var(--text-muted);
+  cursor:pointer; font-size:16px; display:flex; align-items:center; justify-content:center;
+  transition:all 0.2s;
+}
+.history-close:hover { background:var(--border); color:var(--text); }
+
+.history-list { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.history-list::-webkit-scrollbar { width:3px; }
+.history-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.history-empty { text-align:center; padding:40px 20px; color:var(--text-muted); font-size:13px; font-family:'DM Mono',monospace; }
+
+.history-item {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:12px 14px; cursor:pointer;
+  transition:all 0.2s;
+}
+.history-item:hover { border-color:var(--accent); background:var(--accent-glow); }
+.history-q { font-size:13px; color:var(--text); line-height:1.4; margin-bottom:6px; }
+.history-meta { display:flex; gap:10px; font-size:10px; color:var(--text-muted); font-family:'DM Mono',monospace; }
+.history-meta .rows { color:var(--success); }
+
+/* ── CHAT AREA ────────────────────────────────────────── */
+.chat-wrap {
+  flex:1; overflow-y:auto; position:relative; z-index:1;
+  padding:24px 0 12px; scroll-behavior:smooth;
+}
+.chat-wrap::-webkit-scrollbar { width:3px; }
+.chat-wrap::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+.messages { max-width:880px; margin:0 auto; padding:0 24px; display:flex; flex-direction:column; gap:22px; }
+
+/* ── WELCOME ──────────────────────────────────────────── */
+.welcome { text-align:center; padding:48px 20px 28px; animation:fadeUp 0.6s ease both; }
+.welcome-emoji { font-size:46px; display:block; margin-bottom:16px; }
+.welcome h2 {
+  font-family:'Syne',sans-serif; font-size:28px; font-weight:800;
+  margin-bottom:10px; letter-spacing:-0.5px;
+  background:linear-gradient(135deg,#e2eaf5 30%,#3b82f6);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.welcome p { color:var(--text-muted); font-size:14px; max-width:420px; margin:0 auto 28px; line-height:1.65; }
+
+.chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:640px; margin:0 auto; }
+.chip {
+  background:var(--surface); border:1px solid var(--border);
+  color:var(--text-muted); padding:7px 14px; border-radius:20px;
+  font-size:12px; cursor:pointer; transition:all 0.2s ease;
+}
+.chip:hover {
+  border-color:var(--accent); color:var(--text);
+  background:var(--accent-glow); transform:translateY(-2px);
+  box-shadow:0 4px 16px rgba(59,130,246,0.15);
+}
+
+/* ── MESSAGES ─────────────────────────────────────────── */
+.msg { display:flex; gap:12px; animation:fadeUp 0.35s ease both; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+.msg-avatar {
+  width:34px; height:34px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; flex-shrink:0; margin-top:2px;
+}
+.msg.user .msg-avatar { background:linear-gradient(135deg,#1e3a5f,#2563eb); }
+.msg.ai   .msg-avatar { background:linear-gradient(135deg,#1a2744,#3b82f6); border:1px solid var(--border); }
+
+.msg-body { flex:1; min-width:0; }
+.msg-label { font-size:10px; color:var(--text-muted); margin-bottom:5px; font-family:'DM Mono',monospace; letter-spacing:0.5px; }
+
+.msg-bubble {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:4px 14px 14px 14px;
+  padding:12px 16px; font-size:14px; line-height:1.65; color:var(--text);
+}
+.msg.user .msg-bubble {
+  background:linear-gradient(135deg,#1e3a5f,#1d3561);
+  border-color:#2d5080;
+  border-radius:14px 4px 14px 14px;
+}
+
+/* SQL block */
+.sql-block { margin-top:10px; background:#060d1a; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.sql-label {
+  padding:6px 12px; background:#0a1628;
+  font-family:'DM Mono',monospace; font-size:10px;
+  color:var(--text-muted); letter-spacing:1px;
+  border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:6px;
+}
+.sql-label::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.sql-code {
+  padding:10px 14px;
+  font-family:'DM Mono',monospace; font-size:12px;
+  color:#7dd3fc; line-height:1.6; white-space:pre-wrap; word-break:break-all;
+}
+
+/* AI Insight box */
+.insight-box {
+  margin-top:10px;
+  background:rgba(167,139,250,0.06); border:1px solid rgba(167,139,250,0.2);
+  border-radius:10px; padding:12px 16px;
+  display:flex; gap:10px; align-items:flex-start;
+}
+.insight-icon { font-size:18px; flex-shrink:0; margin-top:1px; }
+.insight-text { font-size:13px; color:#c4b5fd; line-height:1.65; font-style:italic; }
+
+/* Results table */
+.results-wrap { margin-top:12px; }
+.results-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.results-meta { font-size:11px; color:var(--text-muted); font-family:'DM Mono',monospace; }
+.results-meta span { color:var(--success); font-weight:600; }
+
+.csv-btn {
+  display:flex; align-items:center; gap:5px;
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--text-muted); padding:4px 10px; border-radius:8px;
+  font-size:11px; font-family:'DM Mono',monospace;
+  cursor:pointer; text-decoration:none; transition:all 0.2s;
+}
+.csv-btn:hover { border-color:var(--success); color:var(--success); }
+
+.table-scroll { overflow-x:auto; border-radius:10px; border:1px solid var(--border); max-height:400px; overflow-y:auto; }
+.table-scroll::-webkit-scrollbar { width:3px; height:3px; }
+.table-scroll::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead { background:#0a1628; position:sticky; top:0; z-index:1; }
+th {
+  padding:10px 14px; text-align:left;
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--accent); letter-spacing:0.5px; font-weight:500;
+  border-bottom:1px solid var(--border); white-space:nowrap;
+}
+td { padding:9px 14px; border-bottom:1px solid rgba(30,45,69,0.5); color:var(--text); font-size:13px; }
+tr:last-child td { border-bottom:none; }
+tr:nth-child(even) td { background:rgba(15,21,32,0.5); }
+tr:hover td { background:rgba(59,130,246,0.05); }
+
+.no-results { text-align:center; padding:24px; color:var(--text-muted); font-size:13px; font-family:'DM Mono',monospace; }
+.error-msg {
+  color:var(--error); font-size:13px; margin-top:4px;
+  background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.2);
+  padding:10px 14px; border-radius:10px; font-family:'DM Mono',monospace;
+}
+
+/* Typing indicator */
+.typing { display:flex; gap:5px; align-items:center; padding:4px 0; }
+.typing span { width:7px; height:7px; border-radius:50%; background:var(--accent); opacity:0.4; animation:bounce 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay:0.2s; }
+.typing span:nth-child(3) { animation-delay:0.4s; }
+@keyframes bounce { 0%,80%,100%{transform:translateY(0);opacity:0.4} 40%{transform:translateY(-6px);opacity:1} }
+
+/* Duration badge */
+.duration-badge {
+  display:inline-block; font-size:10px; font-family:'DM Mono',monospace;
+  color:var(--text-muted); margin-top:6px;
+}
+
+/* ── INPUT AREA ───────────────────────────────────────── */
+.input-area {
+  position:relative; z-index:10;
+  padding:14px 24px 18px;
+  background:rgba(8,11,18,0.97);
+  border-top:1px solid var(--border);
+  backdrop-filter:blur(16px);
+  flex-shrink:0;
+}
+.input-inner { max-width:880px; margin:0 auto; display:flex; gap:10px; align-items:flex-end; }
+
+.input-box {
+  flex:1; background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:12px 16px;
+  color:var(--text); font-family:'Instrument Sans',sans-serif;
+  font-size:14px; resize:none; outline:none;
+  transition:border-color 0.2s, box-shadow 0.2s;
+  max-height:120px; min-height:46px; line-height:1.5;
+}
+.input-box::placeholder { color:var(--text-muted); }
+.input-box:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+
+.send-btn {
+  width:46px; height:46px; border-radius:12px; border:none;
+  background:linear-gradient(135deg,#1d4ed8,#3b82f6);
+  color:white; cursor:pointer; font-size:18px;
+  display:flex; align-items:center; justify-content:center;
+  transition:all 0.2s; flex-shrink:0;
+  box-shadow:0 4px 14px rgba(59,130,246,0.3);
+}
+.send-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(59,130,246,0.4); }
+.send-btn:active { transform:translateY(0); }
+.send-btn:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+
+.input-hint { text-align:center; margin-top:8px; font-size:10px; color:var(--text-muted); font-family:'DM Mono',monospace; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  header { padding:10px 16px; }
+  .brand-sub { display:none; }
+  .messages { padding:0 14px; }
+  .input-area { padding:12px 14px 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- HISTORY OVERLAY -->
+<div class="history-overlay" id="historyOverlay" onclick="closeHistory(event)">
+  <div class="history-panel" onclick="event.stopPropagation()">
+    <div class="history-header">
+      <h3>📋 Query History</h3>
+      <button class="history-close" onclick="closeHistoryPanel()">✕</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No queries yet.<br>Ask a question to get started.</div>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">🎬</div>
+    <div>
+      <div class="brand-name">Data<span>Chat</span></div>
+      <div class="brand-sub">DVD RENTAL INTELLIGENCE</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="db-badge">
+      <div class="db-dot"></div>
+      neondb · live
+    </div>
+    <div class="history-btn" onclick="openHistoryPanel()">
+      📋 History
+    </div>
+  </div>
+</header>
+
+<!-- CHAT -->
+<div class="chat-wrap" id="chatWrap">
+  <div class="messages" id="messages">
+    <div class="welcome">
+      <span class="welcome-emoji">🎬</span>
+      <h2>Ask anything about your data</h2>
+      <p>Type a question in plain English — I'll generate SQL, run it against your live DVD rental database, and explain what the results mean.</p>
+      <div class="chips">
+        <div class="chip" onclick="ask(this)">💰 Total revenue by store</div>
+        <div class="chip" onclick="ask(this)">🎬 Top 10 most rented films</div>
+        <div class="chip" onclick="ask(this)">👥 How many customers do we have?</div>
+        <div class="chip" onclick="ask(this)">🏆 Best performing staff by revenue</div>
+        <div class="chip" onclick="ask(this)">🌍 Number of customers by country</div>
+        <div class="chip" onclick="ask(this)">📦 Available inventory by store</div>
+        <div class="chip" onclick="ask(this)">⭐ Most popular film categories</div>
+        <div class="chip" onclick="ask(this)">💳 Average payment amount per customer</div>
+        <div class="chip" onclick="ask(this)">🎭 Films never rented</div>
+        <div class="chip" onclick="ask(this)">📅 Revenue by month</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INPUT -->
+<div class="input-area">
+  <div class="input-inner">
+    <textarea
+      class="input-box"
+      id="inputBox"
+      placeholder="Ask about your data e.g. Which films generated the most revenue?"
+      rows="1"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+  </div>
+  <div class="input-hint">Enter to send · Shift+Enter for new line · Ctrl+H for history</div>
+</div>
+
+<script>
+let isLoading = false;
+let latestResult = null;
+
+// ── Auto-resize textarea ────────────────────────────────
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  if (e.key === 'h' && e.ctrlKey) { e.preventDefault(); openHistoryPanel(); }
+}
+
+function ask(chip) {
+  const text = chip.textContent.replace(/^[^\w]+/, '').trim();
+  document.getElementById('inputBox').value = text;
+  sendMessage();
+}
+
+function scrollBottom() {
+  const wrap = document.getElementById('chatWrap');
+  setTimeout(() => wrap.scrollTop = wrap.scrollHeight, 50);
+}
+
+// ── Escape HTML ─────────────────────────────────────────
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Add user message ────────────────────────────────────
+function addUserMsg(text) {
+  document.getElementById('messages').insertAdjacentHTML('beforeend', `
+    <div class="msg user">
+      <div class="msg-avatar">👤</div>
+      <div class="msg-body">
+        <div class="msg-label">YOU</div>
+        <div class="msg-bubble">${esc(text)}</div>
+      </div>
+    </div>`);
+  scrollBottom();
+}
+
+// ── Add typing indicator ────────────────────────────────
+function addTyping() {
+  const id = 'typing-' + Date.now();
+  document.getElementById('messages').insertAdjacentHTML('beforeend', `
+    <div class="msg ai" id="${id}">
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-body">
+        <div class="msg-label">DATACHAT AI</div>
+        <div class="msg-bubble">
+          <div class="typing"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>`);
+  scrollBottom();
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+// ── Add AI response ─────────────────────────────────────
+function addAIMsg(data) {
+  const msgs = document.getElementById('messages');
+  let content = '';
+
+  if (!data.success) {
+    content = `<div class="error-msg">⚠️ ${esc(data.error)}</div>`;
+  } else {
+    // SQL
+    content += `
+      <div class="sql-block">
+        <div class="sql-label">GENERATED SQL</div>
+        <div class="sql-code">${esc(data.sql)}</div>
+      </div>`;
+
+    // Results
+    if (!data.rows || data.rows.length === 0) {
+      content += `<div class="no-results">No results found for this query.</div>`;
+    } else {
+      // Table
+      content += `
+        <div class="results-wrap">
+          <div class="results-header">
+            <div class="results-meta"><span>${data.rowCount}</span> row${data.rowCount !== 1 ? 's' : ''} returned</div>
+            <a class="csv-btn" href="/export/${data.id}" download>⬇ Download CSV</a>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr>${data.fields.map(f => `<th>${esc(f)}</th>`).join('')}</tr></thead>
+              <tbody>
+                ${data.rows.slice(0, 100).map(row =>
+                  `<tr>${data.fields.map(f => `<td>${esc(String(row[f] ?? ''))}</td>`).join('')}</tr>`
+                ).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+      // Insight placeholder — fills in async
+      content += `<div class="insight-box" id="insight-${data.id}" style="display:none">
+          <div class="insight-icon">💡</div>
+          <div class="insight-text" id="insight-text-${data.id}"></div>
+        </div>`;
+    }
+
+    // Duration
+    if (data.durationMs) {
+      content += `<div class="duration-badge">⚡ ${(data.durationMs / 1000).toFixed(1)}s</div>`;
+    }
+  }
+
+  msgs.insertAdjacentHTML('beforeend', `
+    <div class="msg ai">
+      <div class="msg-avatar">🤖</div>
+      <div class="msg-body">
+        <div class="msg-label">DATACHAT AI</div>
+        <div class="msg-bubble">${content}</div>
+      </div>
+    </div>`);
+
+  scrollBottom();
+
+  // Poll for explanation in background (non-blocking)
+  if (data.success && data.rows && data.rows.length > 0) {
+    pollExplanation(data.id);
+  }
+}
+
+// ── Poll /explain/:id until ready ──────────────────────
+async function pollExplanation(id, attempts = 0) {
+  if (attempts > 20) return; // give up after ~60s
+  try {
+    const res  = await fetch(`/explain/${id}`);
+    const data = await res.json();
+    if (data.ready && data.explanation) {
+      const box  = document.getElementById(`insight-${id}`);
+      const text = document.getElementById(`insight-text-${id}`);
+      if (box && text) {
+        text.textContent = data.explanation;
+        box.style.display = 'flex';
+        scrollBottom();
+      }
+      return;
+    }
+    // Not ready yet — retry in 3s
+    setTimeout(() => pollExplanation(id, attempts + 1), 3000);
+  } catch (e) { /* ignore */ }
+}
+
+// ── Main send ───────────────────────────────────────────
+async function sendMessage() {
+  if (isLoading) return;
+  const input    = document.getElementById('inputBox');
+  const question = input.value.trim();
+  if (!question) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  // Hide welcome screen
+  const welcome = document.querySelector('.welcome');
+  if (welcome) welcome.remove();
+
+  addUserMsg(question);
+  const typingId = addTyping();
+
+  try {
+    const res  = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const data = await res.json();
+    removeTyping(typingId);
+    addAIMsg(data);
+    if (data.success) refreshHistory();
+  } catch (err) {
+    removeTyping(typingId);
+    addAIMsg({ success: false, error: 'Could not connect to server. Make sure server.js is running.' });
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  input.focus();
+}
+
+// ── History panel ───────────────────────────────────────
+async function refreshHistory() {
+  try {
+    const res  = await fetch('/history');
+    const list = await res.json();
+    const el   = document.getElementById('historyList');
+
+    if (list.length === 0) {
+      el.innerHTML = '<div class="history-empty">No queries yet.</div>';
+      return;
+    }
+
+    el.innerHTML = list.map(h => {
+      const t = new Date(h.timestamp);
+      const timeStr = t.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+      return `
+        <div class="history-item" onclick="replayQuery(${JSON.stringify(esc(h.question))})">
+          <div class="history-q">${esc(h.question)}</div>
+          <div class="history-meta">
+            <span class="rows">${h.rowCount} rows</span>
+            <span>${(h.durationMs/1000).toFixed(1)}s</span>
+            <span>${timeStr}</span>
+          </div>
+        </div>`;
+    }).join('');
+  } catch (e) { /* ignore */ }
+}
+
+function openHistoryPanel() {
+  document.getElementById('historyOverlay').classList.add('open');
+  refreshHistory();
+}
+
+function closeHistoryPanel() {
+  document.getElementById('historyOverlay').classList.remove('open');
+}
+
+function closeHistory(e) {
+  if (e.target === document.getElementById('historyOverlay')) closeHistoryPanel();
+}
+
+function replayQuery(question) {
+  closeHistoryPanel();
+  document.getElementById('inputBox').value = question;
+  sendMessage();
+}
+
+// Load history on start
+refreshHistory();
+</script>
+</body>
+</html>
